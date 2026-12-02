@@ -28,6 +28,11 @@ backend/local_storage/
 Thumbs.db
 *.log
 
+# Oracle Cloud SSH keys
+cctv-ssh/
+*.key
+*.pem
+
 # Downloaded model weights (ultralytics downloads these to cwd on first use)
 backend/*.pt
 backend/test_*.jpg
