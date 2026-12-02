@@ -15,6 +15,7 @@ from io import BytesIO
 from pathlib import Path
 
 import boto3
+from botocore.client import Config
 
 from cip.settings import get_settings
 
@@ -28,6 +29,10 @@ def get_storage_client():
         aws_access_key_id=settings.storage_access_key,
         aws_secret_access_key=settings.storage_secret_key,
         region_name=settings.storage_region,
+        # Supabase Storage's S3-compatible layer returns opaque 540 errors
+        # without this explicit signature version (confirmed by direct
+        # testing — the boto3 default wasn't enough for this provider).
+        config=Config(signature_version="s3v4"),
     )
 
 
