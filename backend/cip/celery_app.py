@@ -9,7 +9,6 @@ settings = get_settings()
 celery_app = Celery(
     "cip",
     broker=settings.redis_url,
-    backend=settings.redis_url,
     include=[
         "cip.workers.tasks_ingestion",
         "cip.workers.tasks_camera_health",
@@ -23,6 +22,13 @@ celery_app.conf.update(
     result_serializer="json",
     timezone="UTC",
     enable_utc=True,
+    # No result backend configured above -- progress is tracked via
+    # VideoSession.status in the DB, never via Celery's own result store, and
+    # this call never reads task results back. Explicitly ignoring results
+    # avoids opening a second Redis connection per task call purely to track
+    # results nobody reads (confirmed to intermittently exhaust Upstash's
+    # free-tier connection limit under this VM's 3-process setup).
+    task_ignore_result=True,
     beat_schedule={
         "mark-stale-cameras-offline": {
             "task": "cip.mark_stale_cameras_offline",
