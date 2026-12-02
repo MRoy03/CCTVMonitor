@@ -62,11 +62,15 @@ def put_object(object_key: str, data: bytes, content_type: str = "application/oc
         _local_path(object_key).write_bytes(data)
         return object_key
 
-    get_storage_client().upload_fileobj(
-        BytesIO(data),
-        settings.storage_bucket,
-        object_key,
-        ExtraArgs={"ContentType": content_type},
+    # Plain put_object, not the managed upload_fileobj()/s3transfer path --
+    # confirmed the latter's extra behavior (automatic checksum headers,
+    # multipart decisions) trips opaque 540 errors against Supabase's S3
+    # layer even with the explicit signature version set above.
+    get_storage_client().put_object(
+        Bucket=settings.storage_bucket,
+        Key=object_key,
+        Body=data,
+        ContentType=content_type,
     )
     return object_key
 
