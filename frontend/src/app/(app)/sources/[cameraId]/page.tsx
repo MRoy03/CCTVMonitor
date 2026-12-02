@@ -13,7 +13,7 @@ import { VideoPlayer } from "@/features/video/components/video-player";
 import { FeedbackControls } from "@/features/feedback/components/feedback-controls";
 import { MissedEventDialog } from "@/features/feedback/components/missed-event-dialog";
 import { useFeedbackStats } from "@/features/feedback/hooks";
-import type { ActivityEvent, Camera, DetectionEvent } from "@/features/sources/types";
+import { SOURCE_TYPE_LABELS, type ActivityEvent, type Camera, type DetectionEvent } from "@/features/sources/types";
 import {
   useActivityEvents,
   useCamera,
@@ -50,12 +50,13 @@ export default function CameraDetailPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold">{camera?.name ?? "Camera"}</h1>
           {camera && <Badge variant={STATUS_VARIANT[camera.status]}>{camera.status}</Badge>}
+          {camera && <Badge variant="outline">{SOURCE_TYPE_LABELS[camera.source_type]}</Badge>}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <MissedEventDialog cameraId={cameraId} />
           <Button variant="outline" size="sm" asChild>
             <Link href={`/zones/${cameraId}/editor`}>Zones</Link>
