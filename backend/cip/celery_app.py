@@ -13,6 +13,7 @@ celery_app = Celery(
         "cip.workers.tasks_ingestion",
         "cip.workers.tasks_camera_health",
         "cip.workers.tasks_rules",
+        "cip.workers.tasks_keepalive",
     ],
 )
 
@@ -38,11 +39,13 @@ celery_app.conf.update(
             "task": "cip.evaluate_all_rules",
             "schedule": 20.0,
         },
+        "ping-storage-keepalive": {
+            "task": "cip.ping_storage_keepalive",
+            "schedule": 86400.0,  # daily -- well within Supabase's idle-pause window
+        },
     },
 )
 
 if settings.redis_url.startswith("rediss://"):
     # Upstash (and other hosted Redis) require TLS; kombu needs this spelled out explicitly.
-    ssl_opts = {"ssl_cert_reqs": ssl.CERT_REQUIRED}
-    celery_app.conf.broker_use_ssl = ssl_opts
-    celery_app.conf.redis_backend_use_ssl = ssl_opts
+    celery_app.conf.broker_use_ssl = {"ssl_cert_reqs": ssl.CERT_REQUIRED}
