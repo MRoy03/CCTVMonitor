@@ -44,10 +44,11 @@ def ensure_bucket() -> None:
         Path(settings.local_storage_dir).mkdir(parents=True, exist_ok=True)
         return
 
-    client = get_storage_client()
-    existing = {b["Name"] for b in client.list_buckets().get("Buckets", [])}
-    if settings.storage_bucket not in existing:
-        client.create_bucket(Bucket=settings.storage_bucket)
+    # s3 backend: no-op. Not every S3-compatible provider supports the
+    # account-level ListBuckets/CreateBucket operations this used to call
+    # (confirmed: Supabase Storage's S3 layer rejects ListBuckets with a 540
+    # error — it's scoped to a single project's bucket, not a full S3
+    # account). The bucket is provisioned once, manually, out of band.
 
 
 def put_object(object_key: str, data: bytes, content_type: str = "application/octet-stream") -> str:
