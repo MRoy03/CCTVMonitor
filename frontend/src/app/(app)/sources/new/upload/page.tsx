@@ -17,6 +17,7 @@ export default function UploadSourcePage() {
   const router = useRouter();
   const { data: locations, isLoading: loadingLocations } = useLocations();
   const [submitting, setSubmitting] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
 
   async function handleSubmit(formData: FormData) {
     const name = String(formData.get("name"));
@@ -27,6 +28,7 @@ export default function UploadSourcePage() {
     }
 
     setSubmitting(true);
+    setProgress(0);
     try {
       let locationId = locations?.[0]?.id;
       if (!locationId) {
@@ -40,13 +42,14 @@ export default function UploadSourcePage() {
         source_type: "UPLOAD",
       });
 
-      const session = await sourcesApi.uploadVideo(camera.id, file);
-      toast.success("Upload started — processing in the background");
+      const session = await sourcesApi.uploadVideoDirect(camera.id, file, setProgress);
+      toast.success("Upload complete — processing in the background");
       router.push(`/sources/${camera.id}?session=${session.id}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Upload failed");
     } finally {
       setSubmitting(false);
+      setProgress(null);
     }
   }
 
@@ -72,7 +75,11 @@ export default function UploadSourcePage() {
               <Input id="file" name="file" type="file" accept={ACCEPTED} required />
             </div>
             <Button type="submit" className="w-full" disabled={submitting || loadingLocations}>
-              {submitting ? "Uploading…" : "Upload and analyze"}
+              {submitting
+                ? progress !== null
+                  ? `Uploading… ${Math.round(progress * 100)}%`
+                  : "Uploading…"
+                : "Upload and analyze"}
             </Button>
           </form>
         </CardContent>

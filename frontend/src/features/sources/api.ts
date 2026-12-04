@@ -23,6 +23,42 @@ export const sourcesApi = {
     return apiClient.upload<VideoSession>(`/cameras/${cameraId}/video-sessions`, formData);
   },
 
+  /**
+   * Large-file path: bypasses our BFF proxy (Vercel hard-caps serverless
+   * function request bodies at 4.5MB, independent of backend capacity) by
+   * having the browser PUT the file straight to storage, then confirming.
+   */
+  uploadVideoDirect: async (
+    cameraId: string,
+    file: File,
+    onProgress?: (fraction: number) => void,
+  ) => {
+    const { session_id, upload_url } = await apiClient.post<{
+      session_id: string;
+      upload_url: string;
+    }>(`/cameras/${cameraId}/video-sessions/presigned`, {
+      filename: file.name,
+      content_type: file.type || "video/mp4",
+    });
+
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", upload_url);
+      xhr.setRequestHeader("Content-Type", file.type || "video/mp4");
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) onProgress?.(event.loaded / event.total);
+      };
+      xhr.onload = () =>
+        xhr.status >= 200 && xhr.status < 300
+          ? resolve()
+          : reject(new Error(`Upload failed (${xhr.status})`));
+      xhr.onerror = () => reject(new Error("Upload failed — network error"));
+      xhr.send(file);
+    });
+
+    return apiClient.post<VideoSession>(`/video-sessions/${session_id}/complete-upload`);
+  },
+
   getVideoSession: (sessionId: string) =>
     apiClient.get<VideoSession>(`/video-sessions/${sessionId}`),
 

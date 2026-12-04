@@ -224,7 +224,9 @@ function UploadCameraView({ cameraId }: { cameraId: string }) {
             <p>
               {session?.status === "FAILED"
                 ? `Processing failed: ${session.error_message}`
-                : "Processing video — this page updates automatically."}
+                : session?.status === "UPLOADING"
+                  ? "Uploading…"
+                  : "Processing video — this page updates automatically."}
             </p>
             {session?.status !== "FAILED" && <Skeleton className="mx-auto h-48 w-full max-w-xl" />}
           </CardContent>

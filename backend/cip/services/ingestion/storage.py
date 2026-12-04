@@ -95,3 +95,23 @@ def get_presigned_url(object_key: str, expires_in: int = 3600) -> str:
         Params={"Bucket": settings.storage_bucket, "Key": object_key},
         ExpiresIn=expires_in,
     )
+
+
+def get_presigned_upload_url(
+    object_key: str, content_type: str, expires_in: int = 3600
+) -> str:
+    """For large uploads (videos) the browser PUTs directly to storage with
+    this URL, bypassing our own backend and -- critically -- Vercel's BFF
+    proxy, which hard-caps request bodies at 4.5MB regardless of backend
+    capacity. Only meaningful for the s3 backend; local dev's small test
+    files go through the regular multipart upload endpoint instead.
+    """
+    settings = get_settings()
+    if settings.storage_backend == "local":
+        raise NotImplementedError("Presigned uploads require the s3 storage backend")
+
+    return get_storage_client().generate_presigned_url(
+        "put_object",
+        Params={"Bucket": settings.storage_bucket, "Key": object_key, "ContentType": content_type},
+        ExpiresIn=expires_in,
+    )

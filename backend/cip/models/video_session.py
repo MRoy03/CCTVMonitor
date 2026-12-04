@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 
 
 class VideoSessionStatus(str, enum.Enum):
+    UPLOADING = "UPLOADING"  # browser is PUTting the file directly to storage
     QUEUED = "QUEUED"
     PROCESSING = "PROCESSING"
     DONE = "DONE"

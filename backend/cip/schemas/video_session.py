@@ -6,6 +6,16 @@ from pydantic import BaseModel
 from cip.models.video_session import VideoSessionStatus
 
 
+class PresignedUploadRequest(BaseModel):
+    filename: str
+    content_type: str = "video/mp4"
+
+
+class PresignedUploadResponse(BaseModel):
+    session_id: uuid.UUID
+    upload_url: str
+
+
 class VideoSessionResponse(BaseModel):
     id: uuid.UUID
     camera_id: uuid.UUID

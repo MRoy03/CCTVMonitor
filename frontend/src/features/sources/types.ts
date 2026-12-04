@@ -1,6 +1,6 @@
 export type SourceType = "RTSP" | "UPLOAD" | "SCREEN_CAPTURE";
 export type CameraStatus = "ONLINE" | "OFFLINE" | "PROCESSING" | "UNKNOWN";
-export type VideoSessionStatus = "QUEUED" | "PROCESSING" | "DONE" | "FAILED";
+export type VideoSessionStatus = "UPLOADING" | "QUEUED" | "PROCESSING" | "DONE" | "FAILED";
 
 export const SOURCE_TYPE_LABELS: Record<SourceType, string> = {
   UPLOAD: "Recorded footage",
