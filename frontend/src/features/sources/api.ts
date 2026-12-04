@@ -14,6 +14,8 @@ export const sourcesApi = {
     stream_url?: string;
   }) => apiClient.post<Camera>("/cameras", payload),
 
+  deleteCamera: (cameraId: string) => apiClient.delete<void>(`/cameras/${cameraId}`),
+
   listVideoSessions: (cameraId: string) =>
     apiClient.get<VideoSession[]>(`/cameras/${cameraId}/video-sessions`),
 

@@ -7,6 +7,7 @@ from cip.api.deps import get_current_user
 from cip.db.session import get_db
 from cip.models.camera import Camera
 from cip.models.rule import Rule
+from cip.models.rule_state import RuleState
 from cip.models.user import User
 from cip.schemas.rule import RuleCreate, RuleResponse, RuleUpdate
 
@@ -93,5 +94,6 @@ def delete_rule(
     current_user: User = Depends(get_current_user),
 ) -> None:
     rule = _rule_in_org(db, rule_id, current_user.organization_id)
+    db.query(RuleState).filter(RuleState.rule_id == rule.id).delete(synchronize_session=False)
     db.delete(rule)
     db.commit()

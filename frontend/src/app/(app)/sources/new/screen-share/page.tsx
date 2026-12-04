@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -16,7 +16,6 @@ const FRAME_INTERVAL_MS = 2000;
 type CaptureState = "idle" | "previewing" | "capturing" | "stopped";
 
 export default function ScreenShareSourcePage() {
-  const router = useRouter();
   const { data: locations } = useLocations();
 
   const [name, setName] = useState("");
@@ -110,7 +109,6 @@ export default function ScreenShareSourcePage() {
   function handleStop() {
     stopEverything();
     setState("stopped");
-    if (cameraId) router.push(`/sources/${cameraId}`);
   }
 
   return (
@@ -167,7 +165,25 @@ export default function ScreenShareSourcePage() {
             </Button>
           )}
           {state === "stopped" && (
-            <p className="text-center text-sm text-muted-foreground">Capture stopped.</p>
+            <div className="space-y-2">
+              <p className="text-center text-sm text-muted-foreground">Capture stopped.</p>
+              {cameraId && (
+                <Button className="w-full" asChild>
+                  <Link href={`/sources/${cameraId}`}>View captured detections</Link>
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={() => {
+                  setState("idle");
+                  setName("");
+                  setCameraId(null);
+                }}
+              >
+                Start a new capture
+              </Button>
+            </div>
           )}
         </CardContent>
       </Card>

@@ -1,23 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, use, useMemo, useState } from "react";
+import { Trash2 } from "lucide-react";
+import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BoundingBoxOverlay } from "@/features/video/components/bounding-box-overlay";
 import { VideoPlayer } from "@/features/video/components/video-player";
 import { FeedbackControls } from "@/features/feedback/components/feedback-controls";
 import { MissedEventDialog } from "@/features/feedback/components/missed-event-dialog";
 import { useFeedbackStats } from "@/features/feedback/hooks";
+import { RulesPanel } from "@/features/rules/components/rules-panel";
+import { ReportsPanel } from "@/features/reports/components/reports-panel";
 import { SOURCE_TYPE_LABELS, type ActivityEvent, type Camera, type DetectionEvent } from "@/features/sources/types";
 import {
   useActivityEvents,
   useCamera,
   useCameraDetections,
+  useDeleteCamera,
   useDetections,
   useVideoSession,
   useVideoSessions,
@@ -45,8 +51,26 @@ export default function CameraDetailPage({
 }: {
   params: Promise<{ cameraId: string }>;
 }) {
+  const router = useRouter();
   const { cameraId } = use(params);
   const { data: camera } = useCamera(cameraId);
+  const deleteCamera = useDeleteCamera();
+
+  function handleDelete() {
+    if (
+      !camera ||
+      !confirm(`Delete "${camera.name}"? This removes all its detections, zones, and rules.`)
+    ) {
+      return;
+    }
+    deleteCamera.mutate(camera.id, {
+      onSuccess: () => {
+        toast.success("Source deleted");
+        router.push("/sources");
+      },
+      onError: (error) => toast.error(error instanceof Error ? error.message : "Delete failed"),
+    });
+  }
 
   return (
     <div className="space-y-6">
@@ -61,22 +85,46 @@ export default function CameraDetailPage({
           <Button variant="outline" size="sm" asChild>
             <Link href={`/zones/${cameraId}/editor`}>Zones</Link>
           </Button>
-          <Button variant="outline" size="sm" asChild>
-            <Link href={`/rules?camera_id=${cameraId}`}>Rules</Link>
+          <Button
+            variant="outline"
+            size="sm"
+            className="text-destructive hover:text-destructive"
+            disabled={deleteCamera.isPending}
+            onClick={handleDelete}
+          >
+            <Trash2 className="mr-2 h-4 w-4" /> Delete
           </Button>
         </div>
       </div>
 
-      <FeedbackStatsBadge cameraId={cameraId} />
-      <IncidentsCard cameraId={cameraId} />
+      <Tabs defaultValue="overview">
+        <TabsList>
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="rules">Rules</TabsTrigger>
+          <TabsTrigger value="reports">Reports</TabsTrigger>
+        </TabsList>
 
-      {camera?.source_type === "RTSP" || camera?.source_type === "SCREEN_CAPTURE" ? (
-        <LiveCameraView cameraId={cameraId} camera={camera} />
-      ) : (
-        <Suspense fallback={null}>
-          <UploadCameraView cameraId={cameraId} />
-        </Suspense>
-      )}
+        <TabsContent value="overview" className="space-y-6 pt-4">
+          <FeedbackStatsBadge cameraId={cameraId} />
+          <IncidentsCard cameraId={cameraId} />
+
+          {camera?.source_type === "RTSP" || camera?.source_type === "SCREEN_CAPTURE" ? (
+            <LiveCameraView cameraId={cameraId} camera={camera} />
+          ) : (
+            <Suspense fallback={null}>
+              <UploadCameraView cameraId={cameraId} />
+            </Suspense>
+          )}
+        </TabsContent>
+
+        <TabsContent value="rules" className="pt-4">
+          <RulesPanel cameraId={cameraId} />
+        </TabsContent>
+
+        <TabsContent value="reports" className="pt-4">
+          <ReportsPanel cameraId={cameraId} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

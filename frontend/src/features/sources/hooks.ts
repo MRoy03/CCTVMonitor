@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { sourcesApi } from "./api";
 
@@ -7,6 +7,14 @@ export const useLocations = () =>
 
 export const useCameras = () =>
   useQuery({ queryKey: ["cameras"], queryFn: sourcesApi.listCameras });
+
+export const useDeleteCamera = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (cameraId: string) => sourcesApi.deleteCamera(cameraId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cameras"] }),
+  });
+};
 
 export const useCamera = (cameraId: string) =>
   useQuery({

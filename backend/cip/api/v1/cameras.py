@@ -9,8 +9,14 @@ from cip.db.session import get_db
 from cip.models.activity_event import ActivityEvent
 from cip.models.camera import Camera, SourceType
 from cip.models.detection_event import DetectionEvent
+from cip.models.feedback import Feedback
 from cip.models.location import Location
+from cip.models.report import Report
+from cip.models.rule import Rule
+from cip.models.rule_state import RuleState
 from cip.models.user import User
+from cip.models.video_session import VideoSession
+from cip.models.zone import Zone
 from cip.schemas.activity_event import ActivityEventResponse
 from cip.schemas.camera import CameraCreate, CameraResponse
 from cip.schemas.video_session import DetectionEventResponse
@@ -53,6 +59,43 @@ def create_camera(
     db.commit()
     db.refresh(camera)
     return camera
+
+
+@router.delete("/{camera_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_camera(
+    camera_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> None:
+    """No FK is set up with ON DELETE CASCADE, so every table that
+    references this camera (directly or transitively) is cleaned up by hand,
+    in dependency order, in one transaction.
+    """
+    camera = db.get(Camera, uuid.UUID(camera_id))
+    if camera is None or camera.location.organization_id != current_user.organization_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Camera not found")
+
+    rule_ids = [r.id for r in db.query(Rule.id).filter(Rule.camera_id == camera.id).all()]
+
+    db.query(Feedback).filter(Feedback.camera_id == camera.id).delete(synchronize_session=False)
+    db.query(ActivityEvent).filter(ActivityEvent.camera_id == camera.id).delete(
+        synchronize_session=False
+    )
+    db.query(DetectionEvent).filter(DetectionEvent.camera_id == camera.id).delete(
+        synchronize_session=False
+    )
+    if rule_ids:
+        db.query(RuleState).filter(RuleState.rule_id.in_(rule_ids)).delete(
+            synchronize_session=False
+        )
+    db.query(Rule).filter(Rule.camera_id == camera.id).delete(synchronize_session=False)
+    db.query(Report).filter(Report.camera_id == camera.id).delete(synchronize_session=False)
+    db.query(VideoSession).filter(VideoSession.camera_id == camera.id).delete(
+        synchronize_session=False
+    )
+    db.query(Zone).filter(Zone.camera_id == camera.id).delete(synchronize_session=False)
+    db.delete(camera)
+    db.commit()
 
 
 @router.get("", response_model=list[CameraResponse])

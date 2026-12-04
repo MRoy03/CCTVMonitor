@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { MonitorUp, Plus, Upload, Video } from "lucide-react";
+import { MonitorUp, Plus, Trash2, Upload, Video } from "lucide-react";
+import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCameras } from "@/features/sources/hooks";
+import { useCameras, useDeleteCamera } from "@/features/sources/hooks";
 import { SOURCE_TYPE_LABELS, type Camera, type SourceType } from "@/features/sources/types";
 
 const STATUS_VARIANT: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
@@ -89,13 +90,39 @@ export default function SourcesPage() {
 }
 
 function CameraCard({ camera }: { camera: Camera }) {
+  const deleteCamera = useDeleteCamera();
+
+  function handleDelete(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!confirm(`Delete "${camera.name}"? This removes all its detections, zones, and rules.`)) {
+      return;
+    }
+    deleteCamera.mutate(camera.id, {
+      onSuccess: () => toast.success("Source deleted"),
+      onError: (error) => toast.error(error instanceof Error ? error.message : "Delete failed"),
+    });
+  }
+
   return (
     <Link href={`/sources/${camera.id}`}>
       <Card className="h-full transition-colors hover:bg-muted/50">
         <CardHeader>
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="text-base">{camera.name}</CardTitle>
-            <Badge variant={STATUS_VARIANT[camera.status]}>{camera.status}</Badge>
+            <div className="flex items-center gap-1">
+              <Badge variant={STATUS_VARIANT[camera.status]}>{camera.status}</Badge>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                disabled={deleteCamera.isPending}
+                onClick={handleDelete}
+                aria-label={`Delete ${camera.name}`}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </div>
           </div>
           <CardDescription>{SOURCE_TYPE_LABELS[camera.source_type]}</CardDescription>
         </CardHeader>
