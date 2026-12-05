@@ -49,6 +49,11 @@ class Settings(BaseSettings):
 
     frame_sample_interval_seconds: float = 1.0
 
+    # Written by infra/oci_retry_launch.py on the VM it runs on; read back by
+    # the /system/oci-retry-status endpoint so the frontend can show progress
+    # without anyone needing to SSH in and check.
+    oci_retry_status_path: str = "/home/ubuntu/.oci/retry_status.json"
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -10,10 +10,17 @@ even when your own machine is off:
 
 Requires ~/.oci/config set up first (see migration notes in this same
 directory, infra/A1_FLEX_MIGRATION.md).
+
+Writes progress to ~/.oci/retry_status.json after every attempt, which the
+backend's GET /api/v1/system/oci-retry-status endpoint reads back -- so
+checking on this doesn't require SSHing in and reading a log file by hand.
 """
 
+import json
 import sys
 import time
+from datetime import datetime, timezone
+from pathlib import Path
 
 import oci
 
@@ -23,6 +30,27 @@ SHAPE = "VM.Standard.A1.Flex"
 OCPUS = 1
 MEMORY_IN_GBS = 6
 BOOT_VOLUME_SIZE_GB = 50
+STATUS_PATH = Path.home() / ".oci" / "retry_status.json"
+
+
+def write_status(**fields) -> None:
+    STATUS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"last_checked": datetime.now(timezone.utc).isoformat(), **fields}
+    STATUS_PATH.write_text(json.dumps(payload))
+
+
+def wait_for_public_ip(compute, network, compartment_id: str, instance_id: str) -> str | None:
+    for _ in range(30):  # up to ~5 min
+        instance = compute.get_instance(instance_id).data
+        if instance.lifecycle_state == "RUNNING":
+            attachments = compute.list_vnic_attachments(
+                compartment_id, instance_id=instance_id
+            ).data
+            if attachments:
+                vnic = network.get_vnic(attachments[0].vnic_id).data
+                return vnic.public_ip
+        time.sleep(10)
+    return None
 
 
 def main() -> None:
@@ -35,6 +63,7 @@ def main() -> None:
 
     ads = identity.list_availability_domains(compartment_id).data
     if not ads:
+        write_status(state="error", message="No availability domains found")
         print("No availability domains found -- check tenancy/region config.")
         sys.exit(1)
 
@@ -45,16 +74,19 @@ def main() -> None:
         shape=SHAPE,
     ).data
     if not images:
+        write_status(state="error", message="No matching Ubuntu 24.04 image found")
         print("No matching Ubuntu 24.04 image found for this shape.")
         sys.exit(1)
     image_id = images[0].id
 
     vcns = network.list_vcns(compartment_id).data
     if not vcns:
+        write_status(state="error", message="No VCN found")
         print("No VCN found -- expected to reuse the existing one from the E2.1.Micro setup.")
         sys.exit(1)
     subnets = network.list_subnets(compartment_id, vcn_id=vcns[0].id).data
     if not subnets:
+        write_status(state="error", message="No subnet found in the existing VCN")
         print("No subnet found in the existing VCN.")
         sys.exit(1)
     subnet_id = subnets[0].id
@@ -88,12 +120,32 @@ def main() -> None:
                     )
                 )
                 print(f"SUCCESS: instance {result.data.id} launching in {ad.name}")
+                write_status(
+                    state="provisioning",
+                    attempt=attempt,
+                    availability_domain=ad.name,
+                    instance_id=result.data.id,
+                )
+                public_ip = wait_for_public_ip(compute, network, compartment_id, result.data.id)
+                write_status(
+                    state="succeeded",
+                    attempt=attempt,
+                    availability_domain=ad.name,
+                    instance_id=result.data.id,
+                    public_ip=public_ip,
+                )
                 return
             except oci.exceptions.ServiceError as e:
                 if "Out of host capacity" in str(e.message):
                     print(f"  {ad.name}: out of capacity, trying next AD/retry")
                     continue
+                write_status(state="error", attempt=attempt, message=str(e.message))
                 raise
+        write_status(
+            state="waiting",
+            attempt=attempt,
+            message="Out of capacity on all availability domains",
+        )
         print(f"All ADs out of capacity, waiting {POLL_INTERVAL_SECONDS}s...")
         time.sleep(POLL_INTERVAL_SECONDS)
 

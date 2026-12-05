@@ -8,6 +8,7 @@ from cip.api.v1 import (
     reports,
     rules,
     screen_capture,
+    system,
     video_sessions,
     zones,
 )
@@ -22,3 +23,4 @@ api_router.include_router(screen_capture.router)
 api_router.include_router(rules.router)
 api_router.include_router(reports.router)
 api_router.include_router(feedback.router)
+api_router.include_router(system.router)

@@ -1,5 +1,6 @@
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
+import { OciRetryBanner } from "@/features/system/components/oci-retry-banner";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -7,6 +8,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <Sidebar />
       <div className="flex flex-1 flex-col">
         <Topbar />
+        <OciRetryBanner />
         <main className="flex-1 p-6">{children}</main>
       </div>
     </div>
