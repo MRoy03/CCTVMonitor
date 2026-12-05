@@ -139,6 +139,17 @@ def main() -> None:
                 if "Out of host capacity" in str(e.message):
                     print(f"  {ad.name}: out of capacity, trying next AD/retry")
                     continue
+                if e.status == 429 or "Too many requests" in str(e.message):
+                    # Transient rate limiting, not a reason to give up -- back
+                    # off longer than the normal poll interval and retry.
+                    print(f"  rate limited, waiting {POLL_INTERVAL_SECONDS * 2}s...")
+                    write_status(
+                        state="waiting",
+                        attempt=attempt,
+                        message="Rate limited by OCI, backing off",
+                    )
+                    time.sleep(POLL_INTERVAL_SECONDS * 2)
+                    continue
                 write_status(state="error", attempt=attempt, message=str(e.message))
                 raise
         write_status(
